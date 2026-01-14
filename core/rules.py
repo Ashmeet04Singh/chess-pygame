@@ -38,7 +38,7 @@ def sliding_moves(board, r, c, piece, directions):
             nr += dr
             nc += dc
     return moves
-def generate_moves(board, r, c):
+def _pseudo_moves(board, r, c):
     piece = board.piece_at(r, c)
     if not piece:
         return []
@@ -57,6 +57,21 @@ def generate_moves(board, r, c):
         return moves
 
     return []
+
+
+def generate_moves(board, r, c):
+    piece = board.piece_at(r, c)
+    if not piece:
+        return []
+
+    color = piece.color
+    legal = []
+    for tr, tc in _pseudo_moves(board, r, c):
+        snapshot = board.clone()
+        snapshot.move_raw((r, c), (tr, tc))
+        if not snapshot.king_in_check(color):
+            legal.append((tr, tc))
+    return legal
 def castling_moves(board, r, c, piece):
     moves = []
     # Implement castling check

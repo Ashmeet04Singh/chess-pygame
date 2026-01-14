@@ -55,4 +55,12 @@ DIFFICULTIES = {
 }
 CURRENT_DIFFICULTY = 'Medium'
 
+HUMAN_COLORS = {
+    'White': 'w',
+    'Black': 'b'
+}
+CURRENT_HUMAN_COLOR = 'White'
+
+FULLSCREEN = True
+
 STOCKFISH_PATH = r"engine/stockfish/stockfish-windows-x86-64-avx2.exe"

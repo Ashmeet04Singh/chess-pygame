@@ -2,6 +2,8 @@ class Piece:
     def __init__(self, kind, color):
         self.kind = kind  # 'k','q','r','b','n','p'
         self.color = color  # 'w','b'
+
+
 class Board:
     def __init__(self):
         self.grid = [[None]*8 for _ in range(8)]
@@ -20,6 +22,29 @@ class Board:
 
     def piece_at(self, r, c):
         return self.grid[r][c]
+
+    def clone(self):
+        copy = Board()
+        copy.grid = [[None] * 8 for _ in range(8)]
+        for r in range(8):
+            for c in range(8):
+                p = self.grid[r][c]
+                if p:
+                    copy.grid[r][c] = Piece(p.kind, p.color)
+        copy.to_move = self.to_move
+        copy.castling = {
+            'w': self.castling['w'].copy(),
+            'b': self.castling['b'].copy()
+        }
+        copy.en_passant = self.en_passant
+        return copy
+
+    def move_raw(self, fr, to):
+        fr, fc = fr
+        tr, tc = to
+        piece = self.grid[fr][fc]
+        self.grid[tr][tc] = piece
+        self.grid[fr][fc] = None
 
     def move(self, move):
         fr, fc = move.fr
@@ -63,6 +88,14 @@ class Board:
             piece.kind = 'q'
 
         self.to_move = 'b' if self.to_move == 'w' else 'w'
+
+    def king_position(self, color):
+        for r in range(8):
+            for c in range(8):
+                p = self.grid[r][c]
+                if p and p.color == color and p.kind == 'k':
+                    return (r, c)
+        return None
     def to_fen(self):
         rows = []
         for r in self.grid:
@@ -116,6 +149,69 @@ class Board:
         return self.in_bounds(r, c) and (self.grid[r][c] is None or self.grid[r][c].color != color)
 
     def square_attacked(self, r, c, color):
-        # TODO: Implement full attack logic for castling/checks
-        # For now, return False to avoid crashes, but this is CRITICAL for legal moves
+        enemy = 'b' if color == 'w' else 'w'
+
+        # Pawn attacks
+        pawn_dir = -1 if enemy == 'w' else 1
+        for dc in (-1, 1):
+            pr, pc = r + pawn_dir, c + dc
+            if self.in_bounds(pr, pc):
+                p = self.grid[pr][pc]
+                if p and p.color == enemy and p.kind == 'p':
+                    return True
+
+        # Knight attacks
+        for dr, dc in [(-2, -1), (-2, 1), (-1, -2), (-1, 2),
+                       (1, -2), (1, 2), (2, -1), (2, 1)]:
+            nr, nc = r + dr, c + dc
+            if self.in_bounds(nr, nc):
+                p = self.grid[nr][nc]
+                if p and p.color == enemy and p.kind == 'n':
+                    return True
+
+        # Sliding pieces: bishops / rooks / queens
+        directions = {
+            'diag': [(-1, -1), (-1, 1), (1, -1), (1, 1)],
+            'orth': [(-1, 0), (1, 0), (0, -1), (0, 1)],
+        }
+
+        for dr, dc in directions['diag']:
+            nr, nc = r + dr, c + dc
+            while self.in_bounds(nr, nc):
+                p = self.grid[nr][nc]
+                if p:
+                    if p.color == enemy and p.kind in ('b', 'q'):
+                        return True
+                    break
+                nr += dr
+                nc += dc
+
+        for dr, dc in directions['orth']:
+            nr, nc = r + dr, c + dc
+            while self.in_bounds(nr, nc):
+                p = self.grid[nr][nc]
+                if p:
+                    if p.color == enemy and p.kind in ('r', 'q'):
+                        return True
+                    break
+                nr += dr
+                nc += dc
+
+        # King attacks (adjacent squares)
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr == 0 and dc == 0:
+                    continue
+                nr, nc = r + dr, c + dc
+                if self.in_bounds(nr, nc):
+                    p = self.grid[nr][nc]
+                    if p and p.color == enemy and p.kind == 'k':
+                        return True
+
         return False
+
+    def king_in_check(self, color):
+        kp = self.king_position(color)
+        if kp is None:
+            return False
+        return self.square_attacked(kp[0], kp[1], color)

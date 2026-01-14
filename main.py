@@ -8,6 +8,7 @@ from gfx.particles import ParticleSystem
 from audio.sound import SoundManager
 from ui.sidebar import Sidebar
 from ui.menus import MainMenu, SettingsMenu
+from ui.buttons import Button
 from core.clock import ChessClock
 from core.move import Move
 from core.rules import generate_moves
@@ -23,7 +24,9 @@ STATE_GAME_AI = 3
 class App:
     def __init__(self):
         pygame.init()
-        self.screen = pygame.display.set_mode((config.WINDOW_W, config.WINDOW_H))
+        self.fullscreen = config.FULLSCREEN
+        flags = pygame.FULLSCREEN if self.fullscreen else 0
+        self.screen = pygame.display.set_mode((config.WINDOW_W, config.WINDOW_H), flags)
         pygame.display.set_caption("Chess - Ultimate Edition")
         self.clock = pygame.time.Clock()
         self.running = True
@@ -51,8 +54,12 @@ class App:
         self.board_view = None
         self.sidebar = None
         self.chess_clock = None
+        self.human_color = 'w'
         self.ai_color = 'b'
         self.ai_thinking = False
+        self.btn_new_game = None
+        self.btn_resign = None
+        self.game_over_message = None
 
     def start_pvp(self):
         self._init_game()
@@ -60,6 +67,13 @@ class App:
 
     def start_ai(self):
         self._init_game()
+        import config
+        if config.CURRENT_HUMAN_COLOR == 'White':
+            self.human_color = 'w'
+            self.ai_color = 'b'
+        else:
+            self.human_color = 'b'
+            self.ai_color = 'w'
         self.state = STATE_GAME_AI
 
     def open_settings(self):
@@ -89,6 +103,10 @@ class App:
         self.move_history = []
         self.captured = {'w': [], 'b': []}
         self.ai_thinking = False
+        sidebar_x = config.BOARD_SIZE + config.BOARD_MARGIN*2
+        self.btn_new_game = Button(sidebar_x + 40, 500, 220, 40, "New Game", self.new_game)
+        self.btn_resign = Button(sidebar_x + 40, 550, 220, 40, "Resign", self.resign)
+        self.game_over_message = None
 
     def run(self):
         while self.running:
@@ -132,8 +150,11 @@ class App:
         
         # Clock
         if self.chess_clock.update(current_time):
-            # Handle Timeout (Game Over)
-            pass
+            winner = 'b' if self.chess_clock.active_color == 'w' else 'w'
+            if winner == 'w':
+                self.game_over_message = "White wins on time"
+            else:
+                self.game_over_message = "Black wins on time"
 
         # Input
         for e in events:
@@ -144,6 +165,11 @@ class App:
             if e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_ESCAPE:
                     self.open_menu()
+                if e.key == pygame.K_F11:
+                    self.fullscreen = not self.fullscreen
+                    config.FULLSCREEN = self.fullscreen
+                    flags = pygame.FULLSCREEN if self.fullscreen else 0
+                    self.screen = pygame.display.set_mode((config.WINDOW_W, config.WINDOW_H), flags)
 
             if e.type == pygame.MOUSEBUTTONDOWN and not self.chess_clock.game_over:
                 # Disable input if AI is thinking
@@ -155,6 +181,10 @@ class App:
                 c = (mx - config.BOARD_MARGIN) // config.TILE_SIZE
                 if 0 <= r < 8 and 0 <= c < 8:
                     self.handle_click(r, c)
+            if self.btn_new_game:
+                self.btn_new_game.handle_event(e)
+            if self.btn_resign:
+                self.btn_resign.handle_event(e)
 
         # Draw
         self.screen.fill((20, 20, 20))
@@ -176,6 +206,18 @@ class App:
         
         self.particles.update()
         self.particles.draw(self.screen)
+        if self.btn_new_game:
+            self.btn_new_game.draw(self.screen)
+        if self.btn_resign:
+            self.btn_resign.draw(self.screen)
+        if self.chess_clock.game_over and self.game_over_message:
+            overlay = pygame.Surface((config.BOARD_SIZE, 80), pygame.SRCALPHA)
+            overlay.fill((0, 0, 0, 160))
+            self.screen.blit(overlay, (config.BOARD_MARGIN, config.WINDOW_H//2 - 40))
+            font = pygame.font.SysFont("Segoe UI", 32, bold=True)
+            text = font.render(self.game_over_message, True, (255, 255, 255))
+            rect = text.get_rect(center=(config.BOARD_MARGIN + config.BOARD_SIZE//2, config.WINDOW_H//2))
+            self.screen.blit(text, rect)
 
     def handle_click(self, r, c):
         if self.selected:
@@ -228,6 +270,23 @@ class App:
         self.move_history.append(move_str)
         self.chess_clock.switch_turn()
 
+    def new_game(self):
+        if self.state == STATE_GAME_AI:
+            self.start_ai()
+        else:
+            self.start_pvp()
+
+    def resign(self):
+        if not self.chess_clock or self.chess_clock.game_over:
+            return
+        self.chess_clock.game_over = True
+        if not self.board:
+            return
+        if self.board.to_move == 'w':
+            self.game_over_message = "Black wins by resignation"
+        else:
+            self.game_over_message = "White wins by resignation"
+
     def run_ai_move(self):
         # Artificial thinking time (Human-like delay)
         import time, random
@@ -254,7 +313,12 @@ class App:
                 move = (m.fr, m.to)
 
         if move:
-            if self.running:
+            if (
+                self.running
+                and self.state == STATE_GAME_AI
+                and not self.chess_clock.game_over
+                and self.board.to_move == self.ai_color
+            ):
                 pygame.event.post(pygame.event.Event(pygame.USEREVENT, {'move': move}))
         else:
             print("AI failed to return a move.")

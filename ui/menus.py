@@ -1,6 +1,6 @@
 import pygame
 from ui.buttons import Button
-from config import WINDOW_W, WINDOW_H, THEMES, CURRENT_THEME
+from config import WINDOW_W, WINDOW_H
 
 class MainMenu:
     def __init__(self, start_pvp_cb, start_ai_cb, settings_cb, quit_cb):
@@ -64,6 +64,11 @@ class SettingsMenu:
         for i, (k, v) in enumerate(self.config.DIFFICULTIES.items()):
             self.buttons.append(Button(cx - 200 + i*160, y, 150, 40, k, lambda k=k: self.set_diff(k)))
 
+        # Color vs AI
+        y += 100
+        self.buttons.append(Button(cx - 160, y, 150, 40, "White", lambda: self.set_color('White')))
+        self.buttons.append(Button(cx + 10, y, 150, 40, "Black", lambda: self.set_color('Black')))
+
         # Back
         self.buttons.append(Button(cx - 100, WINDOW_H - 100, 200, 50, "Back", self.back_cb))
 
@@ -76,6 +81,9 @@ class SettingsMenu:
     def set_diff(self, name):
         self.config.CURRENT_DIFFICULTY = name
 
+    def set_color(self, name):
+        self.config.CURRENT_HUMAN_COLOR = name
+
     def draw(self, screen):
         screen.fill((20, 20, 25))
         
@@ -86,12 +94,13 @@ class SettingsMenu:
         screen.blit(self.font_sub.render("Theme", True, (200,200,200)), (WINDOW_W//2 - 40, 80))
         screen.blit(self.font_sub.render("Time Control", True, (200,200,200)), (WINDOW_W//2 - 80, 180))
         screen.blit(self.font_sub.render("Difficulty", True, (200,200,200)), (WINDOW_W//2 - 60, 280))
+        screen.blit(self.font_sub.render("Play As", True, (200,200,200)), (WINDOW_W//2 - 30, 380))
 
         for b in self.buttons:
-            # Highlight selected
             if b.text == self.config.CURRENT_THEME or \
                b.text == self.config.CURRENT_TIME_CONTROL or \
-               b.text == self.config.CURRENT_DIFFICULTY:
+               b.text == self.config.CURRENT_DIFFICULTY or \
+               b.text == self.config.CURRENT_HUMAN_COLOR:
                 pygame.draw.rect(screen, (255, 215, 0), b.rect.inflate(4,4), 2, border_radius=10)
             b.draw(screen)
 

@@ -59,12 +59,14 @@ class Sidebar:
                 self._draw_captured(screen, captured['b'], self.x + 20, 80)
 
         # Move History (Simplified)
-        y = 300
-        screen.blit(self.font_small.render("Last Moves:", True, (180, 180, 180)), (self.x+20, 270))
-        for i, m in enumerate(moves[-10:]):
-            txt = f"{len(moves)-len(moves[-10:])+i+1}. {m}"
+        screen.blit(self.font_small.render("Last Moves:", True, (180, 180, 180)), (self.x+20, 260))
+        visible = moves[-6:]
+        start_index = len(moves) - len(visible) + 1
+        y = 285
+        for i, m in enumerate(visible):
+            txt = f"{start_index + i}. {m}"
             screen.blit(self.font_small.render(txt, True, (160, 160, 160)), (self.x + 20, y))
-            y += 25
+            y += 22
 
     def _draw_captured(self, screen, pieces, x, y):
         # Sort pieces by value roughly: P, N, B, R, Q
